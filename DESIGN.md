@@ -75,6 +75,14 @@ sat off screen are there when you come back. `r` asks gonic to rescan first, for
 watcher missed something; `scanning…` shows in `warning` at the foot of the artist list meanwhile.
 Reloads keep the open artist and cursor in place.
 
+### One instance, remote control
+
+A flock on `$XDG_RUNTIME_DIR/mju.lock` keeps it to one mju per user. `mju <command>` (play, pause,
+toggle, next, prev, stop, seek ±s, status) finds the running instance on the session bus by its
+MPRIS name and drives it there — no second IPC channel. Raising the window on a second launch is
+the launcher's job: the shipped `mju.desktop` lets springchick attribute the terminal window to
+`mju` and raise it.
+
 ### Go-to (Ctrl+S)
 
 Replaces the panes with a prompt and a list of artists and albums. Matching ignores case and

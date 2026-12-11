@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=mju
+GenericName=Music Player
+Comment=Stream your music library from a Subsonic server
+Exec=mju
+Terminal=true
+Categories=Audio;AudioVideo;Player;
+Keywords=music;subsonic;gonic;

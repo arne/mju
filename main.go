@@ -20,10 +20,18 @@ import (
 var version = "dev"
 
 func main() {
+	flag.Usage = func() { fmt.Fprint(os.Stderr, usage) }
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println("mju", version)
+		return
+	}
+	if flag.NArg() > 0 {
+		if err := remote(flag.Args()); err != nil {
+			fmt.Fprintln(os.Stderr, "mju:", err)
+			os.Exit(1)
+		}
 		return
 	}
 	if err := run(); err != nil {
@@ -33,6 +41,12 @@ func main() {
 }
 
 func run() error {
+	lock, err := config.Lock()
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+
 	cfg, err := config.Load()
 	if err != nil {
 		return err

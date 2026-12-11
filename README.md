@@ -11,7 +11,7 @@ nix profile install github:arne/mju
 ```
 
 or as a flake input, using `packages.<system>.default`. The package wraps mpv, and ships a
-fjordxy app entry so the launcher lists it as a terminal app.
+desktop entry and a fjordxy app entry.
 
 ## Configure
 
@@ -40,5 +40,20 @@ falling back to bases.
 | `q` | quit |
 
 The mouse works too: click to select, double-click to play, click the progress bar to seek.
+
+## Remote control
+
+A running mju can be driven from the command line (over its MPRIS interface, so media keys
+and `playerctl` work the same way):
+
+```sh
+mju status            # playing  Let It Happen · Tame Impala · Currents  3:12 / 7:47
+mju toggle            # also: play, pause, next, prev, stop
+mju seek -10          # relative, in seconds
+```
+
+Only one mju runs at a time; a second one exits with "already running". The package ships a
+`mju.desktop` (`Terminal=true`), so launchers that raise an app's existing window — springchick
+does — bring the running mju forward instead of starting another.
 
 See [DESIGN.md](DESIGN.md) for the reasoning.

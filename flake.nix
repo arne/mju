@@ -7,7 +7,7 @@
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forAll = f: nixpkgs.lib.genAttrs systems (s: f nixpkgs.legacyPackages.${s});
-      version = "0.1.0";
+      version = "0.1.1";
     in
     {
       packages = forAll (pkgs: rec {
@@ -21,6 +21,7 @@
           postInstall = ''
             wrapProgram $out/bin/mju --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.mpv ]}
             install -Dm644 ${./packaging/fjordxy-app.json} $out/share/fjordxy/apps/mju.json
+            install -Dm644 ${./packaging/mju.desktop} $out/share/applications/mju.desktop
           '';
           meta = {
             description = "A TUI music player for Subsonic servers";
