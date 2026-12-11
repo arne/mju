@@ -27,12 +27,13 @@ type Controller interface {
 }
 
 type Track struct {
-	Index  int
-	Title  string
-	Artist string
-	Album  string
-	Length float64
-	ArtURL string
+	Index   int
+	AlbumID string
+	Title   string
+	Artist  string
+	Album   string
+	Length  float64
+	ArtURL  string
 }
 
 type Server struct {
@@ -41,10 +42,15 @@ type Server struct {
 	ctl   Controller
 }
 
-type root struct{}
+type root struct{ quit func() }
 
 func (root) Raise() *dbus.Error { return nil }
-func (root) Quit() *dbus.Error  { return nil }
+func (r root) Quit() *dbus.Error {
+	if r.quit != nil {
+		r.quit()
+	}
+	return nil
+}
 
 type player struct{ s *Server }
 
@@ -66,14 +72,15 @@ func (p player) SetPosition(_ dbus.ObjectPath, pos int64) *dbus.Error {
 	return nil
 }
 
-func Start(ctl Controller) (*Server, error) {
+// Start registers on the session bus; quit is called when a client asks mju to quit.
+func Start(ctl Controller, quit func()) (*Server, error) {
 	conn, err := dbus.ConnectSessionBus()
 	if err != nil {
 		return nil, err
 	}
 	s := &Server{conn: conn, ctl: ctl}
 
-	if err := conn.Export(root{}, path, rootIface); err != nil {
+	if err := conn.Export(root{quit: quit}, path, rootIface); err != nil {
 		conn.Close()
 		return nil, err
 	}
@@ -85,7 +92,7 @@ func Start(ctl Controller) (*Server, error) {
 	ro := func(v any) *prop.Prop { return &prop.Prop{Value: v, Emit: prop.EmitTrue} }
 	props, err := prop.Export(conn, path, prop.Map{
 		rootIface: {
-			"CanQuit":             ro(false),
+			"CanQuit":             ro(true),
 			"CanRaise":            ro(false),
 			"HasTrackList":        ro(false),
 			"Identity":            ro("mju"),
@@ -119,7 +126,7 @@ func Start(ctl Controller) (*Server, error) {
 		Interfaces: []introspect.Interface{
 			introspect.IntrospectData,
 			prop.IntrospectData,
-			{Name: rootIface, Methods: introspect.Methods(root{}), Properties: props.Introspection(rootIface)},
+			{Name: rootIface, Methods: introspect.Methods(root{quit: quit}), Properties: props.Introspection(rootIface)},
 			{Name: playerIface, Methods: playerMethods(s), Properties: props.Introspection(playerIface)},
 		},
 	}
@@ -155,6 +162,7 @@ func (s *Server) SetTrack(t *Track, hasNext, hasPrev bool) {
 		meta["xesam:title"] = dbus.MakeVariant(t.Title)
 		meta["xesam:artist"] = dbus.MakeVariant([]string{t.Artist})
 		meta["xesam:album"] = dbus.MakeVariant(t.Album)
+		meta["mju:albumId"] = dbus.MakeVariant(t.AlbumID)
 		meta["mpris:length"] = dbus.MakeVariant(int64(t.Length * 1e6))
 		if t.ArtURL != "" {
 			meta["mpris:artUrl"] = dbus.MakeVariant(t.ArtURL)

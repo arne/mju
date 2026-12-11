@@ -2,9 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -42,6 +46,10 @@ func main() {
 
 func run() error {
 	lock, err := config.Lock()
+	var resume *ui.Resume
+	if errors.Is(err, config.ErrRunning) {
+		resume, lock, err = takeOver()
+	}
 	if err != nil {
 		return err
 	}
@@ -64,7 +72,14 @@ func run() error {
 	}
 	defer p.Close()
 
-	mp, err := mpris.Start(p)
+	var prog atomic.Pointer[tea.Program]
+	quit := func() {
+		if p := prog.Load(); p != nil {
+			p.Quit()
+		}
+	}
+
+	mp, err := mpris.Start(p, quit)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mju: media keys disabled:", err)
 		mp = nil
@@ -72,6 +87,14 @@ func run() error {
 		defer mp.Close()
 	}
 
-	_, err = tea.NewProgram(ui.New(client, p, mp, theme.Load())).Run()
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, syscall.SIGHUP, syscall.SIGTERM)
+	go func() {
+		<-sig
+		quit()
+	}()
+
+	prog.Store(tea.NewProgram(ui.New(client, p, mp, theme.Load(), resume)))
+	_, err = prog.Load().Run()
 	return err
 }

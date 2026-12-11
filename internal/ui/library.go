@@ -94,15 +94,19 @@ func loadAlbums(c *subsonic.Client, artistID string) tea.Cmd {
 			return strings.ToLower(albums[i].Name) < strings.ToLower(albums[j].Name)
 		})
 		for _, a := range albums {
-			sort.SliceStable(a.Songs, func(i, j int) bool {
-				if a.Songs[i].DiscNumber != a.Songs[j].DiscNumber {
-					return a.Songs[i].DiscNumber < a.Songs[j].DiscNumber
-				}
-				return a.Songs[i].Track < a.Songs[j].Track
-			})
+			sortSongs(a.Songs)
 		}
 		return albumsMsg{artistID: artistID, albums: albums}
 	}
+}
+
+func sortSongs(songs []subsonic.Song) {
+	sort.SliceStable(songs, func(i, j int) bool {
+		if songs[i].DiscNumber != songs[j].DiscNumber {
+			return songs[i].DiscNumber < songs[j].DiscNumber
+		}
+		return songs[i].Track < songs[j].Track
+	})
 }
 
 func loadCover(c *subsonic.Client, id string) tea.Cmd {

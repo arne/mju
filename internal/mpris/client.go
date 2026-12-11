@@ -3,6 +3,7 @@ package mpris
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/godbus/dbus/v5"
@@ -37,12 +38,18 @@ func Dial() (*Remote, error) {
 
 func (r *Remote) Close() { r.conn.Close() }
 
+func (r *Remote) Quit() error {
+	return r.obj.Call(rootIface+".Quit", 0).Err
+}
+
 func (r *Remote) Call(method string, args ...any) error {
 	return r.obj.Call(playerIface+"."+method, 0, args...).Err
 }
 
 type Status struct {
 	State    string
+	AlbumID  string
+	Index    int
 	Title    string
 	Artist   string
 	Album    string
@@ -65,6 +72,12 @@ func (r *Remote) Status() (Status, error) {
 	get(props, "Metadata", &meta)
 	get(meta, "xesam:title", &s.Title)
 	get(meta, "xesam:album", &s.Album)
+	get(meta, "mju:albumId", &s.AlbumID)
+	var track dbus.ObjectPath
+	get(meta, "mpris:trackid", &track)
+	if i := strings.LastIndex(string(track), "/"); i >= 0 {
+		s.Index, _ = strconv.Atoi(string(track)[i+1:])
+	}
 	var artists []string
 	get(meta, "xesam:artist", &artists)
 	s.Artist = strings.Join(artists, ", ")

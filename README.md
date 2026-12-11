@@ -52,8 +52,12 @@ mju toggle            # also: play, pause, next, prev, stop
 mju seek -10          # relative, in seconds
 ```
 
-Only one mju runs at a time; a second one exits with "already running". The package ships a
-`mju.desktop` (`Terminal=true`), so launchers that raise an app's existing window — springchick
-does — bring the running mju forward instead of starting another.
+Only one mju runs at a time. Starting another takes over: the running one quits and the new one
+carries on with the same album, track and position, so a mju whose window went missing is
+recovered by simply launching it again. The package ships a `mju.desktop` (`Terminal=true`), so
+launchers that raise an app's existing window — springchick does — bring the running mju forward
+instead.
+
+Extra mpv options go in `MJU_MPV_FLAGS`, e.g. `MJU_MPV_FLAGS="--audio-device=pipewire/…"`.
 
 See [DESIGN.md](DESIGN.md) for the reasoning.

@@ -77,7 +77,11 @@ Reloads keep the open artist and cursor in place.
 
 ### One instance, remote control
 
-A flock on `$XDG_RUNTIME_DIR/mju.lock` keeps it to one mju per user. `mju <command>` (play, pause,
+A flock on `$XDG_RUNTIME_DIR/mju.lock` keeps it to one mju per user. A second launch takes over:
+it reads the album id (`mju:albumId` in the MPRIS metadata), track and position, calls MPRIS
+`Quit` on the old one, waits for the lock and resumes there — so a mju orphaned by a lost window
+comes back by launching it again. SIGHUP/SIGTERM quit cleanly, and mpv gets a parent-death signal
+as a backstop, so a closed terminal never leaves audio playing. `mju <command>` (play, pause,
 toggle, next, prev, stop, seek ±s, status) finds the running instance on the session bus by its
 MPRIS name and drives it there — no second IPC channel. Raising the window on a second launch is
 the launcher's job: the shipped `mju.desktop` lets springchick attribute the terminal window to

@@ -9,7 +9,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -50,14 +52,17 @@ func Start() (*Player, error) {
 	sock := filepath.Join(dir, fmt.Sprintf("mju-%d.sock", os.Getpid()))
 	_ = os.Remove(sock)
 
-	cmd := exec.Command("mpv",
+	args := []string{
 		"--idle=yes",
 		"--no-video",
 		"--no-terminal",
 		"--no-config",
 		"--gapless-audio=weak",
-		"--input-ipc-server="+sock,
-	)
+		"--input-ipc-server=" + sock,
+	}
+	args = append(args, strings.Fields(os.Getenv("MJU_MPV_FLAGS"))...)
+	cmd := exec.Command("mpv", args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM}
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start mpv: %w", err)
 	}
@@ -105,14 +110,21 @@ func (p *Player) send(args ...any) {
 }
 
 // Play replaces the playlist with urls and starts at index start.
-func (p *Player) Play(urls []string, start int) {
+func (p *Player) Play(urls []string, start int) { p.PlayFrom(urls, start, 0, false) }
+
+// PlayFrom is Play starting pos seconds into the start track, optionally paused.
+func (p *Player) PlayFrom(urls []string, start int, pos float64, paused bool) {
 	p.send("playlist-clear")
 	p.send("stop")
-	for _, u := range urls {
-		p.send("loadfile", u, "append")
+	for i, u := range urls {
+		if i == start && pos > 0 {
+			p.send("loadfile", u, "append", -1, fmt.Sprintf("start=%.1f", pos))
+		} else {
+			p.send("loadfile", u, "append")
+		}
 	}
+	p.send("set_property", "pause", paused)
 	p.send("playlist-play-index", start)
-	p.send("set_property", "pause", false)
 }
 
 func (p *Player) TogglePause()       { p.send("cycle", "pause") }

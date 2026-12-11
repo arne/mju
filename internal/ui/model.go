@@ -67,13 +67,17 @@ type Model struct {
 	lastClick   click
 	lastRefresh time.Time
 
+	resume      *Resume
+	resumeAlbum *subsonic.Album
+
 	search       search
 	allAlbums    []subsonic.Album
 	pendingAlbum string
 }
 
-func New(c *subsonic.Client, p *player.Player, m *mpris.Server, th theme.Theme) Model {
+func New(c *subsonic.Client, p *player.Player, m *mpris.Server, th theme.Theme, r *Resume) Model {
 	return Model{
+		resume:  r,
 		client:  c,
 		player:  p,
 		mpris:   m,
@@ -98,7 +102,11 @@ func (m Model) placeholder() []string {
 }
 
 func (m Model) Init() tea.Cmd {
-	return tea.Batch(loadArtists(m.client), loadAllAlbums(m.client), waitPlayer(m.player.Events()))
+	cmds := []tea.Cmd{loadArtists(m.client), loadAllAlbums(m.client), waitPlayer(m.player.Events())}
+	if m.resume != nil {
+		cmds = append(cmds, loadResume(m.client, m.resume.AlbumID))
+	}
+	return tea.Batch(cmds...)
 }
 
 func (m Model) currentArtist() (subsonic.Artist, bool) {
@@ -140,7 +148,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		m.artistCur = -1
+		if a := m.resumeAlbum; a != nil {
+			m.resumeAlbum = nil
+			return m, m.goTo(hit{artist: -1, album: *a})
+		}
 		return m, m.selectArtist(0)
+
+	case resumeMsg:
+		return m, m.startResume(msg)
 
 	case scanDoneMsg:
 		m.scanning = false
@@ -458,12 +473,13 @@ func (m Model) publish(prev player.State) {
 	if s.Index != prev.Index || s.Idle != prev.Idle || s.Duration != prev.Duration {
 		if playing {
 			m.mpris.SetTrack(&mpris.Track{
-				Index:  s.Index,
-				Title:  song.Title,
-				Artist: song.Artist,
-				Album:  m.queueAlbum.Name,
-				Length: max(s.Duration, float64(song.Duration)),
-				ArtURL: m.client.CoverArtURL(m.queueAlbum.CoverArt, 512),
+				Index:   s.Index,
+				AlbumID: m.queueAlbum.ID,
+				Title:   song.Title,
+				Artist:  song.Artist,
+				Album:   m.queueAlbum.Name,
+				Length:  max(s.Duration, float64(song.Duration)),
+				ArtURL:  m.client.CoverArtURL(m.queueAlbum.CoverArt, 512),
 			}, s.Index < len(m.queue)-1, s.Index > 0)
 		} else {
 			m.mpris.SetTrack(nil, false, false)
