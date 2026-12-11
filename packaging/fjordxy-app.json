@@ -1,0 +1,3 @@
+{ "name": "mju",
+  "command": ["mju"],
+  "terminal": true }

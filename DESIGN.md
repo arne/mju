@@ -1,0 +1,97 @@
+# mju — design
+
+A keyboard-driven TUI music player that streams from a Subsonic server (gonic on roar).
+
+## v1
+
+### Layout
+
+```
+ ⏵ Let It Happen · Tame Impala · Currents
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━────────────────────────────────── 3:12 / 7:47
+─────────────────┬───────────────────────────────────────────────────────────
+ Arcade Fire     │ ▀▀▀▀▀▀▀▀  Currents  2015
+ Elliott Smith   │ ▀▀▀▀▀▀▀▀    1  Let It Happen                         7:47
+▸Tame Impala     │ ▀▀▀▀▀▀▀▀    2  Nangs                                 1:47
+ Taylor Swift    │ ▀▀▀▀▀▀▀▀    3  The Moment                            4:15
+```
+
+- **Player**: shown only while something plays — two lines across the top — `title · artist · album`, then a full-width progress bar
+  with elapsed / total. Nothing else. Rules and dividers are a dim grey, below the text.
+- **Left pane**: album artists only (no guest/track artists). An artist's page lists only albums
+  they are an album artist on — gonic's `getArtist` also returns albums they merely feature on.
+- **Right pane**: the selected artist's albums, chronological by the release's own year,
+  tracks expanded under each album, with a small truecolor half-block (`▀`) cover beside each album.
+  Scores/soundtracks are not separated.
+
+### Colour
+
+Follows fjordxy's STYLE.me.md: colour is rare, typography carries hierarchy. Tokens are read
+from `~/.local/state/fjordxy/current/shell.json` (the active preset), falling back to bases.
+
+| token     | use in mju                                                        |
+|-----------|-------------------------------------------------------------------|
+| `fg`      | track titles, album titles (bold), the open artist, elapsed time  |
+| `label`   | other artists, track numbers, durations, years, player meta, filled progress |
+| `dim`     | middots, loading                                                  |
+| `rule`    | dividers, empty progress, cover placeholders                      |
+| `surface` | the row under the cursor                                          |
+| `accent`  | the cursor (`›` and its row's text), the playing track's `♪`, the player's `⏵`/`॥` |
+| `negative`| errors                                                            |
+
+### Behaviour
+
+- Enter on a track plays the album from that track onwards; Enter on an album header plays it
+  from the start. No separate queue; playback stops at the end of the album.
+- Quitting stops the music. Single process: the TUI owns mpv and the MPRIS registration.
+
+### Keys
+
+| Key            | Action                          |
+|----------------|---------------------------------|
+| `j` / `k`      | down / up                       |
+| `h` / `l`      | switch pane                     |
+| Tab / Shift+Tab| next / previous album; past the last (or first) album, back to the artists |
+| `g` / `G`      | top / bottom                    |
+| Enter          | play from here                  |
+| Space          | play / pause                    |
+| `n` / `p`      | next / previous track           |
+| `←` / `→`      | seek −/+ 5 s                    |
+| Ctrl+S         | go to artist / album            |
+| `r`            | ask gonic to rescan, then reload the library |
+| `q`            | quit                            |
+
+### Mouse
+
+Click an artist to open it; click a track or album header to put the cursor there (the cover
+selects its album); double-click to play from there. The wheel moves through the pane under the
+pointer. Clicking the progress bar seeks; clicking a search result goes to it. Mouse reporting
+takes over plain drag-selection in the terminal — Shift+drag still selects text in Ghostty.
+
+### Keeping up with the library
+
+The library reloads when the window gains focus (at most every 30 s), so tracks added while mju
+sat off screen are there when you come back. `r` asks gonic to rescan first, for when its file
+watcher missed something; `scanning…` shows in `warning` at the foot of the artist list meanwhile.
+Reloads keep the open artist and cursor in place.
+
+### Go-to (Ctrl+S)
+
+Replaces the panes with a prompt and a list of artists and albums. Matching ignores case and
+accents (`bjork` → Björk); each word must match the name, or for albums the artist
+(`taylor folk` → folklore). ↑/↓ or Ctrl+N/P move, Enter opens the artist with the cursor on the
+album, Esc closes. The album list is refetched each time it opens, so new additions show up.
+
+### Integration
+
+- Server: Subsonic API with salted-token auth. Gonic's `search3` only matches song titles,
+  so browsing goes through `getArtists` → `getArtist` → `getAlbum`.
+- Playback: mpv (`--idle`, JSON IPC socket). The album's tracks are loaded as an mpv playlist.
+- Media keys: MPRIS (`org.mpris.MediaPlayer2.mju`) on the session bus.
+- Config: `~/.config/mju/config.toml` with `server`, `username`, `password`.
+
+## v2 candidates
+
+- Playlists: left pane toggles between Artists and Playlists.
+- Sort by original release date (e.g. Taylor's Version re-recordings).
+- Resume where you left off.
