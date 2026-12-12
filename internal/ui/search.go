@@ -247,11 +247,11 @@ func (m Model) renderSearch() []string {
 		hit := m.search.hits[i]
 		cur := i == m.search.cur
 		r := m.ink(cur)
-		gutter := r.pad(3)
+		gutter := r.pad(2)
 		name := ansi.Truncate(hit.name, nameW, "…")
 		nameS := r.fg(name)
 		if cur {
-			gutter = r.pad(1) + r.accent("› ")
+			gutter = r.accent("› ")
 			nameS = r.accent(name)
 		}
 		meta := "artist"

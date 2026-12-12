@@ -135,22 +135,22 @@ func (m Model) leftWidth() int {
 func (m Model) artistLine(i, w int) string {
 	if m.scanning && i == m.artistTop+m.bodyHeight()-1 {
 		k := m.ink(false)
-		return k.fill(k.pad(3)+k.warn("scanning…"), w)
+		return k.fill(k.pad(2)+k.warn("scanning…"), w)
 	}
 	if i >= len(m.artists) {
 		return m.ink(false).pad(w)
 	}
 	cursor := i == m.artistCur && m.focus == paneArtists
 	k := m.ink(cursor)
-	name := ansi.Truncate(m.artists[i].Name, w-3, "…")
+	name := ansi.Truncate(m.artists[i].Name, w-2, "…")
 	var s string
 	switch {
 	case cursor:
-		s = k.accent(" › ") + k.accent(name)
+		s = k.accent("› ") + k.accent(name)
 	case i == m.artistCur:
-		s = k.pad(3) + k.fg(name)
+		s = k.pad(2) + k.fg(name)
 	default:
-		s = k.pad(3) + k.label(name)
+		s = k.pad(2) + k.label(name)
 	}
 	return k.fill(s, w)
 }
