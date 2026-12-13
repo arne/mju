@@ -20,7 +20,7 @@ func (m *Model) handleClick(msg tea.MouseClickMsg) tea.Cmd {
 	x, y := msg.X, msg.Y
 	hh := m.headerHeight()
 	if y < hh {
-		if y == 1 {
+		if y == 0 {
 			m.seekToColumn(x)
 		}
 		return nil
@@ -93,11 +93,11 @@ func (m *Model) seekToColumn(x int) {
 		dur = float64(song.Duration)
 	}
 	times := len(" " + clock(m.state.Position) + " / " + clock(dur) + " ")
-	barW := max(m.width-times-2, 1)
-	if x < 2 || x >= 2+barW || dur <= 0 {
+	barW := max(m.width-times-1, 1)
+	if x < 1 || x >= 1+barW || dur <= 0 {
 		return
 	}
-	m.player.SeekTo(float64(x-2) / float64(barW) * dur)
+	m.player.SeekTo(float64(x-1) / float64(barW) * dur)
 }
 
 func (m *Model) handleWheel(msg tea.MouseWheelMsg) tea.Cmd {

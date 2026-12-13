@@ -51,6 +51,9 @@ func (m Model) View() tea.View {
 	v.ReportFocus = true
 	v.MouseMode = tea.MouseModeCellMotion
 	v.WindowTitle = "mju"
+	if song, ok := m.nowPlaying(); ok {
+		v.WindowTitle = plainText("♪ " + song.Title + " · " + m.queueAlbum.ArtistName(song))
+	}
 	return v
 }
 
@@ -65,7 +68,11 @@ func (m Model) render() string {
 	var rows []string
 	if m.headerHeight() > 0 {
 		info, progress := m.strip()
-		rows = append(rows, k.fill(info, m.width), k.fill(progress, m.width))
+		rule := strings.Repeat("─", m.width)
+		if !m.search.open {
+			rule = strings.Repeat("─", lw) + "┬" + strings.Repeat("─", rw)
+		}
+		rows = append(rows, k.fill(progress, m.width), k.fill(info, m.width), k.rule(rule))
 	}
 
 	if m.search.open {
@@ -79,7 +86,7 @@ func (m Model) render() string {
 	return strings.Join(rows, "\n")
 }
 
-// strip renders the two-line player: track info, then progress.
+// strip renders the two-line player: progress, then track info.
 func (m Model) strip() (string, string) {
 	k := m.ink(false)
 	song, ok := m.nowPlaying()
@@ -99,12 +106,12 @@ func (m Model) strip() (string, string) {
 	} else {
 		times = k.dim(" " + pos + " / " + total + " ")
 	}
-	barW := max(m.width-lipgloss.Width(times)-2, 1)
+	barW := max(m.width-lipgloss.Width(times)-1, 1)
 	filled := 0
 	if ok && dur > 0 {
 		filled = clamp(int(m.state.Position/dur*float64(barW)), 0, barW)
 	}
-	progress := "  " + k.label(strings.Repeat("━", filled)) + k.rule(strings.Repeat("─", barW-filled)) + times
+	progress := " " + k.label(strings.Repeat("━", filled)) + k.rule(strings.Repeat("─", barW-filled)) + times
 
 	switch {
 	case m.err != "":
@@ -122,17 +129,17 @@ func (m Model) strip() (string, string) {
 func (m Model) leftWidth() int {
 	w := 12
 	for _, a := range m.artists {
-		w = max(w, lipgloss.Width(a.Name)+4)
+		w = max(w, lipgloss.Width(a.Name)+2)
 	}
 	return min(w, 32, max(m.width/3, 12))
 }
 
 // artistLine: names in label at rest, the open artist in fg,
-// the cursor in accent on the surface.
+// the cursor in accent on the surface, one cell of margin each side.
 func (m Model) artistLine(i, w int) string {
 	if m.scanning && i == m.artistTop+m.bodyHeight()-1 {
 		k := m.ink(false)
-		return k.fill(k.pad(2)+k.warn("scanning…"), w)
+		return k.fill(k.pad(1)+k.warn("scanning…"), w)
 	}
 	if i >= len(m.artists) {
 		return m.ink(false).pad(w)
@@ -143,11 +150,11 @@ func (m Model) artistLine(i, w int) string {
 	var s string
 	switch {
 	case cursor:
-		s = k.accent("› ") + k.accent(name)
+		s = k.pad(1) + k.accent(name)
 	case i == m.artistCur:
-		s = k.pad(2) + k.fg(name)
+		s = k.pad(1) + k.fg(name)
 	default:
-		s = k.pad(2) + k.label(name)
+		s = k.pad(1) + k.label(name)
 	}
 	return k.fill(s, w)
 }

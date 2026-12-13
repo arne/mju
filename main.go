@@ -96,5 +96,6 @@ func run() error {
 
 	prog.Store(tea.NewProgram(ui.New(client, p, mp, theme.Load(), resume)))
 	_, err = prog.Load().Run()
+	fmt.Fprint(os.Stdout, ui.StatusClear)
 	return err
 }

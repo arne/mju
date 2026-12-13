@@ -73,6 +73,8 @@ type Model struct {
 	search       search
 	allAlbums    []subsonic.Album
 	pendingAlbum string
+
+	lastStatus string
 }
 
 func New(c *subsonic.Client, p *player.Player, m *mpris.Server, th theme.Theme, r *Resume) Model {
@@ -125,6 +127,16 @@ func (m Model) currentAlbums() []subsonic.Album {
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	next, cmd := m.update(msg)
+	p, ok := next.(*Model)
+	if !ok {
+		v := next.(Model)
+		p = &v
+	}
+	return p, tea.Batch(cmd, p.statusCmd())
+}
+
+func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -402,10 +414,10 @@ func (m *Model) rebuild() {
 	m.clampScroll()
 }
 
-// headerHeight is the two-line player, shown only while something plays.
+// headerHeight is the two-line player plus a rule, shown only while something plays.
 func (m *Model) headerHeight() int {
 	if _, ok := m.nowPlaying(); ok || m.err != "" {
-		return 2
+		return 3
 	}
 	return 0
 }

@@ -15,8 +15,9 @@ A keyboard-driven TUI music player that streams from a Subsonic server (gonic on
  Taylor Swift    │ ▀▀▀▀▀▀▀▀    3  The Moment                            4:15
 ```
 
-- **Player**: shown only while something plays — two lines across the top — `title · artist · album`, then a full-width progress bar
-  with elapsed / total. Nothing else. Rules and dividers are a dim grey, below the text.
+- **Player**: shown only while something plays — a full-width progress bar with elapsed / total,
+  then `title · artist · album`, then a rule that joins the pane divider. The window title and the
+  terminal's program status (OSC 7501) follow the playing track. Rules and dividers are a dim grey, below the text.
 - **Left pane**: album artists only (no guest/track artists). An artist's page lists only albums
   they are an album artist on — gonic's `getArtist` also returns albums they merely feature on.
   Various-artists soundtracks (`isCompilation` plus a `Soundtrack` release type) are gathered

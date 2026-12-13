@@ -254,7 +254,7 @@ func (m Model) renderSearch() []string {
 	if m.search.query == "" {
 		prompt = "   " + k.accent("▏") + k.dim("artist or album")
 	}
-	rows := []string{k.fill(prompt, w), k.rule(strings.Repeat("─", w))}
+	rows := []string{k.fill(prompt, w), k.pad(w)}
 
 	nameW := 12
 	for _, h := range m.search.hits {
