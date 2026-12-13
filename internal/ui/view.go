@@ -65,10 +65,7 @@ func (m Model) render() string {
 	var rows []string
 	if m.headerHeight() > 0 {
 		info, progress := m.strip()
-		rows = append(rows,
-			k.fill(info, m.width),
-			k.fill(progress, m.width),
-			k.rule(strings.Repeat("─", lw)+"┬"+strings.Repeat("─", rw)))
+		rows = append(rows, k.fill(info, m.width), k.fill(progress, m.width))
 	}
 
 	if m.search.open {
@@ -118,7 +115,7 @@ func (m Model) strip() (string, string) {
 		icon = "॥"
 	}
 	dot := k.dim(" · ")
-	info := " " + k.accent(icon) + " " + k.head(song.Title) + dot + k.label(song.Artist) + dot + k.label(m.queueAlbum.Name)
+	info := " " + k.accent(icon) + " " + k.head(song.Title) + dot + k.label(m.queueAlbum.ArtistName(song)) + dot + k.label(m.queueAlbum.Name)
 	return info, progress
 }
 
@@ -209,7 +206,13 @@ func (m Model) albumLine(i, w int) string {
 		if cursor {
 			title = k.accent(t)
 		}
-		gap := max(tw-2-3-2-lipgloss.Width(t)-lipgloss.Width(d)-1, 1)
+		used := lipgloss.Width(t)
+		if a := album.TrackArtist(s); a != "" && room-used > 6 {
+			a = ansi.Truncate(a, room-used-3, "…")
+			title += k.dim(" · ") + k.label(a)
+			used += 3 + lipgloss.Width(a)
+		}
+		gap := max(tw-2-3-2-used-lipgloss.Width(d)-1, 1)
 		text = gutter + num + k.pad(2) + title + k.pad(gap) + k.label(d) + k.pad(1)
 	}
 	return prefix + k.fill(text, tw)

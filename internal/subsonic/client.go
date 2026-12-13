@@ -49,6 +49,36 @@ type Album struct {
 	SongCount int    `json:"songCount"`
 	Duration  int    `json:"duration"`
 	Songs     []Song `json:"song"`
+
+	IsCompilation bool     `json:"isCompilation"`
+	ReleaseTypes  []string `json:"releaseTypes"`
+}
+
+// IsSoundtrack reports whether the album is a various-artists soundtrack,
+// as opposed to a score credited to one composer or band.
+func (a Album) IsSoundtrack() bool {
+	if !a.IsCompilation {
+		return false
+	}
+	for _, t := range a.ReleaseTypes {
+		if strings.EqualFold(t, "soundtrack") {
+			return true
+		}
+	}
+	return false
+}
+
+// TrackArtist is the song's artist when it differs from the album's own.
+func (a Album) TrackArtist(s Song) string {
+	if s.Artist == "" || s.Artist == noArtist || s.Artist == a.Artist {
+		return ""
+	}
+	for _, r := range a.Artists {
+		if r.Name == s.Artist {
+			return ""
+		}
+	}
+	return s.Artist
 }
 
 type Ref struct {
@@ -68,6 +98,17 @@ func (a Album) HasAlbumArtist(id string) bool {
 		}
 	}
 	return false
+}
+
+// noArtist is what gonic reports for a track without an artist tag.
+const noArtist = "[no artist]"
+
+// ArtistName is the song's artist, falling back to the album's.
+func (a Album) ArtistName(s Song) string {
+	if s.Artist == "" || s.Artist == noArtist {
+		return a.Artist
+	}
+	return s.Artist
 }
 
 type Song struct {

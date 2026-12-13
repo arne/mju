@@ -27,7 +27,7 @@ func loadAllAlbums(c *subsonic.Client) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		a, err := c.AllAlbums(ctx)
+		a, err := fetchAllAlbums(ctx, c)
 		return allAlbumsMsg{a, err}
 	}
 }
@@ -57,18 +57,25 @@ func fold(s string) string {
 	return strings.ToLower(out)
 }
 
-// score ranks how well every word of q matches name, or failing that
-// context (an album's artist); 0 means no match.
-func score(name, context, q string) int {
+// score ranks how well every word of q matches name, or failing that one
+// of the contexts (an album's artists); 0 means no match.
+func score(name string, contexts []string, q string) int {
 	words := strings.Fields(q)
 	if len(words) == 0 {
 		return 1
 	}
-	n, c := fold(name), fold(context)
+	n := fold(name)
+	cs := make([]string, len(contexts))
+	for i, c := range contexts {
+		cs[i] = fold(c)
+	}
 	total := 0
 	for _, w := range words {
 		s := scoreWord(n, w)
-		if s == 0 {
+		for _, c := range cs {
+			if s > 0 {
+				break
+			}
 			s = scoreWord(c, w) / 4
 		}
 		if s == 0 {
@@ -112,12 +119,12 @@ func (m *Model) refreshSearch() {
 	q := fold(strings.TrimSpace(m.search.query))
 	var hits []hit
 	for i, a := range m.artists {
-		if s := score(a.Name, "", q); s > 0 {
+		if s := score(a.Name, nil, q); s > 0 {
 			hits = append(hits, hit{artist: i, name: a.Name, score: s + 50})
 		}
 	}
 	for _, a := range m.allAlbums {
-		if s := score(a.Name, a.Artist, q); s > 0 {
+		if s := score(a.Name, albumArtists(a), q); s > 0 {
 			hits = append(hits, hit{artist: -1, album: a, name: a.Name, score: s})
 		}
 	}
@@ -129,6 +136,18 @@ func (m *Model) refreshSearch() {
 	})
 	m.search.hits = hits
 	m.search.cur, m.search.top = 0, 0
+}
+
+func albumArtists(a subsonic.Album) []string {
+	out := []string{a.Artist}
+	seen := map[string]bool{a.Artist: true}
+	for _, s := range a.Songs {
+		if n := a.TrackArtist(s); n != "" && !seen[n] {
+			seen[n] = true
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 func (m *Model) openSearch() {
@@ -184,8 +203,12 @@ func (m *Model) searchKey(msg tea.KeyPressMsg) tea.Cmd {
 func (m *Model) goTo(h hit) tea.Cmd {
 	idx := h.artist
 	if idx < 0 {
+		want := h.album.ArtistID
+		if h.album.IsSoundtrack() {
+			want = soundtracksID
+		}
 		for i, a := range m.artists {
-			if a.ID == h.album.ArtistID {
+			if a.ID == want {
 				idx = i
 				break
 			}

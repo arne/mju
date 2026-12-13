@@ -9,7 +9,6 @@ A keyboard-driven TUI music player that streams from a Subsonic server (gonic on
 ```
  ⏵ Let It Happen · Tame Impala · Currents
   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━────────────────────────────────── 3:12 / 7:47
-─────────────────┬───────────────────────────────────────────────────────────
  Arcade Fire     │ ▀▀▀▀▀▀▀▀  Currents  2015
  Elliott Smith   │ ▀▀▀▀▀▀▀▀    1  Let It Happen                         7:47
 ▸Tame Impala     │ ▀▀▀▀▀▀▀▀    2  Nangs                                 1:47
@@ -20,9 +19,13 @@ A keyboard-driven TUI music player that streams from a Subsonic server (gonic on
   with elapsed / total. Nothing else. Rules and dividers are a dim grey, below the text.
 - **Left pane**: album artists only (no guest/track artists). An artist's page lists only albums
   they are an album artist on — gonic's `getArtist` also returns albums they merely feature on.
+  Various-artists soundtracks (`isCompilation` plus a `Soundtrack` release type) are gathered
+  under a synthetic "Soundtracks" artist, sorted in with the rest; Various Artists drops out once
+  it has nothing else. Scores credited to one composer or band stay with them.
 - **Right pane**: the selected artist's albums, chronological by the release's own year,
   tracks expanded under each album, with a small truecolor half-block (`▀`) cover beside each album.
-  Scores/soundtracks are not separated.
+  A track's artist follows its title (`City Girl · Kevin Shields`) when it differs from the
+  album artist; gonic's `[no artist]` is left blank and falls back to the album artist when playing.
 
 ### Colour
 
@@ -91,7 +94,8 @@ the launcher's job: the shipped `mju.desktop` lets springchick attribute the ter
 
 Replaces the panes with a prompt and a list of artists and albums. Matching ignores case and
 accents (`bjork` → Björk); each word must match the name, or for albums the artist
-(`taylor folk` → folklore). ↑/↓ or Ctrl+N/P move, Enter opens the artist with the cursor on the
+(`taylor folk` → folklore) or, on compilations, a track artist (`kevin shields` → Lost in
+Translation). ↑/↓ or Ctrl+N/P move, Enter opens the artist with the cursor on the
 album, Esc closes. The album list is refetched each time it opens, so new additions show up.
 
 ### Integration

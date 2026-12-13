@@ -37,7 +37,7 @@ func rescan(c *subsonic.Client) tea.Cmd {
 // albums arrive and dropping every other artist's cached albums.
 func (m *Model) refresh() tea.Cmd {
 	m.lastRefresh = time.Now()
-	cmds := []tea.Cmd{loadArtists(m.client), loadAllAlbums(m.client)}
+	cmds := []tea.Cmd{loadArtists(m.client)}
 	cur, ok := m.currentArtist()
 	for id := range m.albums {
 		if !ok || id != cur.ID {

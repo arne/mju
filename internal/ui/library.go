@@ -19,8 +19,12 @@ const (
 	coverRows = 5
 )
 
+// soundtracksID is the synthetic artist that gathers various-artists soundtracks.
+const soundtracksID = "mju:soundtracks"
+
 type artistsMsg struct {
 	artists []subsonic.Artist
+	albums  []subsonic.Album
 	err     error
 }
 
@@ -44,13 +48,64 @@ func loadArtists(c *subsonic.Client) tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		a, err := c.Artists(ctx)
-		if err == nil {
-			sort.SliceStable(a, func(i, j int) bool {
-				return sortKey(a[i].Name) < sortKey(a[j].Name)
-			})
+		if err != nil {
+			return artistsMsg{err: err}
 		}
-		return artistsMsg{a, err}
+		all, err := fetchAllAlbums(ctx, c)
+		if err != nil {
+			return artistsMsg{err: err}
+		}
+		a = withSoundtracks(a, all)
+		sort.SliceStable(a, func(i, j int) bool {
+			return sortKey(a[i].Name) < sortKey(a[j].Name)
+		})
+		return artistsMsg{a, all, nil}
 	}
+}
+
+// withSoundtracks adds the Soundtracks artist and drops album artists whose
+// every album it has taken over, such as Various Artists.
+func withSoundtracks(artists []subsonic.Artist, all []subsonic.Album) []subsonic.Artist {
+	moved := map[string]int{}
+	n := 0
+	for _, a := range all {
+		if a.IsSoundtrack() {
+			moved[a.ArtistID]++
+			n++
+		}
+	}
+	if n == 0 {
+		return artists
+	}
+	var out []subsonic.Artist
+	for _, a := range artists {
+		if moved[a.ID] == 0 || moved[a.ID] < a.AlbumCount {
+			out = append(out, a)
+		}
+	}
+	return append(out, subsonic.Artist{ID: soundtracksID, Name: "Soundtracks", AlbumCount: n})
+}
+
+// fetchAllAlbums lists every album, with tracks only for compilations so
+// search can find them by their track artists.
+func fetchAllAlbums(ctx context.Context, c *subsonic.Client) ([]subsonic.Album, error) {
+	all, err := c.AllAlbums(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var wg sync.WaitGroup
+	for i, a := range all {
+		if !a.IsCompilation {
+			continue
+		}
+		wg.Go(func() {
+			if full, err := c.Album(ctx, a.ID); err == nil {
+				all[i].Songs = full.Songs
+			}
+		})
+	}
+	wg.Wait()
+	return all, nil
 }
 
 func sortKey(name string) string {
@@ -63,13 +118,19 @@ func loadAlbums(c *subsonic.Client, artistID string) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		all, err := c.ArtistAlbums(ctx, artistID)
+		var all []subsonic.Album
+		var err error
+		if artistID == soundtracksID {
+			all, err = c.AllAlbums(ctx)
+		} else {
+			all, err = c.ArtistAlbums(ctx, artistID)
+		}
 		if err != nil {
 			return albumsMsg{artistID: artistID, err: err}
 		}
 		var list []subsonic.Album
 		for _, a := range all {
-			if a.HasAlbumArtist(artistID) {
+			if a.IsSoundtrack() == (artistID == soundtracksID) && (artistID == soundtracksID || a.HasAlbumArtist(artistID)) {
 				list = append(list, a)
 			}
 		}

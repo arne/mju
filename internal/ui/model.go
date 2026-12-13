@@ -102,7 +102,7 @@ func (m Model) placeholder() []string {
 }
 
 func (m Model) Init() tea.Cmd {
-	cmds := []tea.Cmd{loadArtists(m.client), loadAllAlbums(m.client), waitPlayer(m.player.Events())}
+	cmds := []tea.Cmd{loadArtists(m.client), waitPlayer(m.player.Events())}
 	if m.resume != nil {
 		cmds = append(cmds, loadResume(m.client, m.resume.AlbumID))
 	}
@@ -138,6 +138,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		prev, had := m.currentArtist()
 		m.artists = msg.artists
+		m.allAlbums = msg.albums
 		if had {
 			for i, a := range m.artists {
 				if a.ID == prev.ID {
@@ -401,10 +402,10 @@ func (m *Model) rebuild() {
 	m.clampScroll()
 }
 
-// headerHeight is the player plus its rule, shown only while something plays.
+// headerHeight is the two-line player, shown only while something plays.
 func (m *Model) headerHeight() int {
 	if _, ok := m.nowPlaying(); ok || m.err != "" {
-		return 3
+		return 2
 	}
 	return 0
 }
@@ -476,7 +477,7 @@ func (m Model) publish(prev player.State) {
 				Index:   s.Index,
 				AlbumID: m.queueAlbum.ID,
 				Title:   song.Title,
-				Artist:  song.Artist,
+				Artist:  m.queueAlbum.ArtistName(song),
 				Album:   m.queueAlbum.Name,
 				Length:  max(s.Duration, float64(song.Duration)),
 				ArtURL:  m.client.CoverArtURL(m.queueAlbum.CoverArt, 512),

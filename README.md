@@ -3,6 +3,7 @@
 A keyboard-driven TUI music player for Subsonic servers (built against
 [gonic](https://github.com/sentriz/gonic)). Album artists on the left, their albums in
 chronological order on the right with truecolor half-block covers, and media keys over MPRIS.
+Various-artists soundtracks get their own "Soundtracks" entry, with each track's artist shown.
 
 ## Install
 
