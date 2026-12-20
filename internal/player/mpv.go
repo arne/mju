@@ -41,9 +41,12 @@ const (
 	obsIdle
 )
 
+// MPV is the mpv to run; the package build sets it to an absolute path.
+var MPV = "mpv"
+
 func Start() (*Player, error) {
-	if _, err := exec.LookPath("mpv"); err != nil {
-		return nil, fmt.Errorf("mpv not found in PATH")
+	if _, err := exec.LookPath(MPV); err != nil {
+		return nil, fmt.Errorf("mpv not found: %w", err)
 	}
 	dir := os.Getenv("XDG_RUNTIME_DIR")
 	if dir == "" {
@@ -61,7 +64,7 @@ func Start() (*Player, error) {
 		"--input-ipc-server=" + sock,
 	}
 	args = append(args, strings.Fields(os.Getenv("MJU_MPV_FLAGS"))...)
-	cmd := exec.Command("mpv", args...)
+	cmd := exec.Command(MPV, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM}
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start mpv: %w", err)

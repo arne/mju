@@ -14,7 +14,8 @@ import (
 
 const usage = `usage: mju [command]
 
-With no command, mju starts the player. Commands control a running mju:
+With no command, mju starts the player. resume starts it where the last one
+left off. The other commands control a running mju:
 
   play, pause, toggle   playback
   next, prev            skip within the album

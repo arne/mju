@@ -7,7 +7,7 @@
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forAll = f: nixpkgs.lib.genAttrs systems (s: f nixpkgs.legacyPackages.${s});
-      version = "0.1.4";
+      version = "0.1.5";
     in
     {
       packages = forAll (pkgs: rec {
@@ -16,10 +16,11 @@
           inherit version;
           src = self;
           vendorHash = "sha256-Lv+FHvSmJ/l7PHOrRnyIsWTqrNr9WR6meuqyFJrucdU=";
-          ldflags = [ "-s" "-w" "-X main.version=${version}" ];
-          nativeBuildInputs = [ pkgs.makeWrapper ];
+          ldflags = [
+            "-s" "-w" "-X main.version=${version}"
+            "-X github.com/arne/mju/internal/player.MPV=${pkgs.mpv}/bin/mpv"
+          ];
           postInstall = ''
-            wrapProgram $out/bin/mju --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.mpv ]}
             install -Dm644 ${./packaging/fjordxy-app.json} $out/share/fjordxy/apps/mju.json
             install -Dm644 ${./packaging/mju.desktop} $out/share/applications/mju.desktop
           '';

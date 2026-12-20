@@ -11,7 +11,7 @@ Various-artists soundtracks get their own "Soundtracks" entry, with each track's
 nix profile install github:arne/mju
 ```
 
-or as a flake input, using `packages.<system>.default`. The package wraps mpv, and ships a
+or as a flake input, using `packages.<system>.default`. The package points mju at its own mpv, and ships a
 desktop entry and a fjordxy app entry.
 
 ## Configure
@@ -58,6 +58,20 @@ carries on with the same album, track and position, so a mju whose window went m
 recovered by simply launching it again. The package ships a `mju.desktop` (`Terminal=true`), so
 launchers that raise an app's existing window — springchick does — bring the running mju forward
 instead.
+
+## Resuming
+
+mju saves where playback was when it quits (`~/.local/state/mju/resume.json`), and
+`mju resume` starts from there. In terminals that support the
+[Program Resume Protocol](https://www.superlogical.com/rex/docs/build/program-resume), mju reports
+`mju resume` as its resume command, so a terminal that restarts brings it back playing. Rex
+needs a trust rule for this in `init.lua`:
+
+```lua
+rex.set("resume.trust.mju", { command = { "mju", "resume" } })
+```
+
+Quitting with `q` withdraws the report; a terminal that closes or restarts leaves it in place.
 
 Extra mpv options go in `MJU_MPV_FLAGS`, e.g. `MJU_MPV_FLAGS="--audio-device=pipewire/…"`.
 

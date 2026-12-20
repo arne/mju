@@ -31,6 +31,13 @@ func main() {
 		fmt.Println("mju", version)
 		return
 	}
+	if flag.NArg() == 1 && flag.Arg(0) == "resume" {
+		if err := run(true); err != nil {
+			fmt.Fprintln(os.Stderr, "mju:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if flag.NArg() > 0 {
 		if err := remote(flag.Args()); err != nil {
 			fmt.Fprintln(os.Stderr, "mju:", err)
@@ -38,17 +45,19 @@ func main() {
 		}
 		return
 	}
-	if err := run(); err != nil {
+	if err := run(false); err != nil {
 		fmt.Fprintln(os.Stderr, "mju:", err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
+func run(resumeLast bool) error {
 	lock, err := config.Lock()
 	var resume *ui.Resume
 	if errors.Is(err, config.ErrRunning) {
 		resume, lock, err = takeOver()
+	} else if err == nil && resumeLast {
+		resume = loadResume()
 	}
 	if err != nil {
 		return err
@@ -87,15 +96,26 @@ func run() error {
 		defer mp.Close()
 	}
 
+	var signalled atomic.Bool
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGHUP, syscall.SIGTERM)
 	go func() {
 		<-sig
+		signalled.Store(true)
 		quit()
 	}()
 
+	reportResume()
 	prog.Store(tea.NewProgram(ui.New(client, p, mp, theme.Load(), resume)))
-	_, err = prog.Load().Run()
+	final, err := prog.Load().Run()
 	fmt.Fprint(os.Stdout, ui.StatusClear)
+	if !signalled.Load() {
+		clearResume()
+	}
+	if m, ok := final.(*ui.Model); ok {
+		if serr := saveResume(m.Playing()); serr != nil {
+			fmt.Fprintln(os.Stderr, "mju: saving where playback was:", serr)
+		}
+	}
 	return err
 }

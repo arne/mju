@@ -53,3 +53,14 @@ func (m *Model) startResume(msg resumeMsg) tea.Cmd {
 	}
 	return m.goTo(hit{artist: -1, album: a})
 }
+
+// Playing is where playback is, for picking up after mju quits; nil when nothing is loaded.
+func (m *Model) Playing() *Resume {
+	if m.resume != nil {
+		return m.resume
+	}
+	if m.queueAlbum.ID == "" || m.state.Idle || m.state.Index < 0 {
+		return nil
+	}
+	return &Resume{AlbumID: m.queueAlbum.ID, Index: m.state.Index, Position: m.state.Position, Paused: m.state.Paused}
+}
