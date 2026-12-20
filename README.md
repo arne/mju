@@ -11,8 +11,8 @@ Various-artists soundtracks get their own "Soundtracks" entry, with each track's
 nix profile install github:arne/mju
 ```
 
-or as a flake input, using `packages.<system>.default`. The package points mju at its own mpv, and ships a
-desktop entry and a fjordxy app entry.
+or as a flake input, using `packages.<system>.default`. The package points mju at its own mpv,
+and ships a desktop entry and a fjordxy app entry.
 
 ## Configure
 
@@ -25,7 +25,8 @@ password = "…"
 ```
 
 Colours come from the active fjordxy palette (`~/.local/state/fjordxy/current/shell.json`),
-falling back to bases.
+falling back to bases. Extra mpv options go in `MJU_MPV_FLAGS`, e.g.
+`MJU_MPV_FLAGS="--audio-device=pipewire/…"`.
 
 ## Keys
 
@@ -61,18 +62,17 @@ instead.
 
 ## Resuming
 
-mju saves where playback was when it quits (`~/.local/state/mju/resume.json`), and
-`mju resume` starts from there. In terminals that support the
-[Program Resume Protocol](https://www.superlogical.com/rex/docs/build/program-resume), mju reports
-`mju resume` as its resume command, so a terminal that restarts brings it back playing. Rex
-needs a trust rule for this in `init.lua`:
+mju saves where playback was when it quits (`~/.local/state/mju/resume.json`), and `mju resume`
+starts from there.
+
+Terminals that support the
+[Program Resume Protocol](https://www.superlogical.com/rex/docs/build/program-resume) (OSC 7577)
+are told to run `mju resume` if they restart, so after a reboot or a Rex server restart mju comes
+back in its pane, playing where it was. Quitting with `q` takes that back. Rex resumes only
+programs it trusts, so add this to `~/.config/rex/init.lua`:
 
 ```lua
 rex.set("resume.trust.mju", { command = { "mju", "resume" } })
 ```
-
-Quitting with `q` withdraws the report; a terminal that closes or restarts leaves it in place.
-
-Extra mpv options go in `MJU_MPV_FLAGS`, e.g. `MJU_MPV_FLAGS="--audio-device=pipewire/…"`.
 
 See [DESIGN.md](DESIGN.md) for the reasoning.

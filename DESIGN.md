@@ -91,6 +91,20 @@ MPRIS name and drives it there — no second IPC channel. Raising the window on 
 the launcher's job: the shipped `mju.desktop` lets springchick attribute the terminal window to
 `mju` and raise it.
 
+### Resuming after a restart
+
+mju writes album id, track, position and pause to `$XDG_STATE_HOME/mju/resume.json` whenever it
+quits, and `mju resume` starts from that file. Under a terminal that sets `OSC7577_TOKEN`, mju
+reports `mju resume` once at startup (Program Resume Protocol) and unsets the token so mpv never
+sees it. The command stays fixed and the state lives in the file rather than in `argv`: one mju
+runs per user anyway, the report never goes stale, and Rex's trust rule is a single literal
+command. Quitting with `q`, or being taken over, sends `clear`; SIGHUP/SIGTERM don't, since
+that's the terminal or the machine going away, which is when resuming should happen.
+
+The package sets mpv's path at link time (`player.MPV`) instead of wrapping `mju` in a script, so
+the running process is `mju` itself — Rex checks that the reporting process is the program the
+command starts.
+
 ### Go-to (Ctrl+S)
 
 Replaces the panes with a prompt and a list of artists and albums. Matching ignores case and
@@ -111,4 +125,3 @@ album, Esc closes. The album list is refetched each time it opens, so new additi
 
 - Playlists: left pane toggles between Artists and Playlists.
 - Sort by original release date (e.g. Taylor's Version re-recordings).
-- Resume where you left off.
