@@ -26,7 +26,7 @@
           '';
           meta = {
             description = "A TUI music player for Subsonic servers";
-            homepage = "https://github.com/arne/mju";
+            homepage = "https://tangled.org/azf.no/mju";
             mainProgram = "mju";
             platforms = pkgs.lib.platforms.linux;
           };

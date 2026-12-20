@@ -8,7 +8,7 @@ Various-artists soundtracks get their own "Soundtracks" entry, with each track's
 ## Install
 
 ```sh
-nix profile install github:arne/mju
+nix profile install git+https://knot.azf.no/azf.no/mju
 ```
 
 or as a flake input, using `packages.<system>.default`. The package points mju at its own mpv,
