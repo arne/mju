@@ -40,12 +40,12 @@ func (m Model) statusReport() string {
 	case !ok:
 		return "state=clear"
 	}
-	r := "app=mju:title=" + statusText("♪ "+song.Title+" · "+m.queueAlbum.ArtistName(song)) + ":state=idle"
-	if m.state.Paused {
+	r := "app=mju:title=" + statusText("♪ "+song.Title+" · "+m.play.Album.ArtistName(song)) + ":state=idle"
+	if m.play.State.Paused {
 		return r + ":msg=" + statusText("Paused")
 	}
-	if m.queueAlbum.Name != "" {
-		r += ":msg=" + statusText(m.queueAlbum.Name)
+	if m.play.Album.Name != "" {
+		r += ":msg=" + statusText(m.play.Album.Name)
 	}
 	return r
 }

@@ -45,14 +45,25 @@ The mouse works too: click to select, double-click to play, click the progress b
 
 ## Remote control
 
-A running mju can be driven from the command line (over its MPRIS interface, so media keys
-and `playerctl` work the same way):
+A running mju can be driven from the command line. Media keys and `playerctl` work too, over MPRIS.
 
 ```sh
 mju status            # playing  Let It Happen · Tame Impala · Currents  3:12 / 7:47
-mju toggle            # also: play, pause, next, prev, stop
+mju toggle            # also: pause, next, prev, stop
+mju play al-162 2     # play an album from its third track; plain `mju play` resumes
 mju seek -10          # relative, in seconds
 ```
+
+Scripts can read and drive the same model the player draws from:
+
+```sh
+mju status --json     # {"rev":8,"state":"paused","album":{…},"track":{…},"elapsed":31.5}
+mju watch             # the model as JSON lines, now and after every change
+mju act seek '{"to":30}'   # any action with JSON args; `mju act` lists them
+```
+
+On the session bus this is `no.azf.mju.Core` at `/no/azf/mju`: `Get`, `Act(verb, args)`, `Verbs`
+and a `Changed` signal.
 
 Only one mju runs at a time. Starting another takes over: the running one quits and the new one
 carries on with the same album, track and position, so a mju whose window went missing is

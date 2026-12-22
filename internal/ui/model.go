@@ -5,9 +5,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/arne/mju/internal/core"
 	"github.com/arne/mju/internal/cover"
-	"github.com/arne/mju/internal/mpris"
-	"github.com/arne/mju/internal/player"
 	"github.com/arne/mju/internal/subsonic"
 	"github.com/arne/mju/internal/theme"
 )
@@ -37,8 +36,8 @@ type line struct {
 
 type Model struct {
 	client *subsonic.Client
-	player *player.Player
-	mpris  *mpris.Server
+	core   *core.Core
+	watch  <-chan core.Snapshot
 	th     theme.Theme
 
 	width, height int
@@ -59,9 +58,7 @@ type Model struct {
 	rowCur     int
 	rightTop   int
 
-	queue      []subsonic.Song
-	queueAlbum subsonic.Album
-	state      player.State
+	play core.Snapshot
 
 	scanning    bool
 	lastClick   click
@@ -77,18 +74,19 @@ type Model struct {
 	lastStatus string
 }
 
-func New(c *subsonic.Client, p *player.Player, m *mpris.Server, th theme.Theme, r *Resume) Model {
+func New(c *subsonic.Client, k *core.Core, th theme.Theme, r *Resume) Model {
+	watch, _ := k.Watch()
 	return Model{
 		resume:  r,
 		client:  c,
-		player:  p,
-		mpris:   m,
+		core:    k,
+		watch:   watch,
 		th:      th,
 		albums:  map[string][]subsonic.Album{},
 		loading: map[string]bool{},
 		covers:  map[string][]string{},
 		fetched: map[string]bool{},
-		state:   player.State{Index: -1, Idle: true},
+		play:    k.Snapshot(),
 
 		lastRefresh: time.Now(),
 	}
@@ -104,7 +102,7 @@ func (m Model) placeholder() []string {
 }
 
 func (m Model) Init() tea.Cmd {
-	cmds := []tea.Cmd{loadArtists(m.client), waitPlayer(m.player.Events())}
+	cmds := []tea.Cmd{loadArtists(m.client), waitCore(m.watch)}
 	if m.resume != nil {
 		cmds = append(cmds, loadResume(m.client, m.resume.AlbumID))
 	}
@@ -222,16 +220,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
-	case playerMsg:
-		prev := m.state
-		m.state = player.State(msg)
-		m.publish(prev)
+	case coreMsg:
+		m.play = core.Snapshot(msg)
+		if m.play.Err != "" {
+			m.err = m.play.Err
+		}
 		m.clampScroll()
-		return m, waitPlayer(m.player.Events())
-
-	case playerClosedMsg:
-		m.err = "mpv exited"
-		return m, nil
+		return m, waitCore(m.watch)
 
 	case tea.KeyPressMsg:
 		return m.handleKey(msg)
@@ -263,15 +258,15 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, rescan(m.client)
 		}
 	case "space":
-		m.player.TogglePause()
+		m.core.TogglePause()
 	case "n":
-		m.player.Next()
+		m.core.Next()
 	case "p":
-		m.player.Prev()
+		m.core.Prev()
 	case "left":
-		m.player.Seek(-5)
+		m.core.Seek(-5)
 	case "right":
-		m.player.Seek(5)
+		m.core.Seek(5)
 	case "tab":
 		m.stepAlbum(1)
 	case "shift+tab":
@@ -459,54 +454,12 @@ func (m *Model) playSelected() {
 	if l.kind == lineTrack {
 		start = l.track
 	}
-	urls := make([]string, len(album.Songs))
-	for i, s := range album.Songs {
-		urls[i] = m.client.StreamURL(s.ID)
-	}
-	m.queue = album.Songs
-	m.queueAlbum = album
 	m.err = ""
-	m.player.Play(urls, start)
+	m.core.PlayAlbum(album, start, 0, false)
 }
 
 func (m Model) nowPlaying() (subsonic.Song, bool) {
-	if m.state.Idle || m.state.Index < 0 || m.state.Index >= len(m.queue) {
-		return subsonic.Song{}, false
-	}
-	return m.queue[m.state.Index], true
-}
-
-// publish pushes playback changes to MPRIS.
-func (m Model) publish(prev player.State) {
-	if m.mpris == nil {
-		return
-	}
-	s := m.state
-	song, playing := m.nowPlaying()
-	if s.Index != prev.Index || s.Idle != prev.Idle || s.Duration != prev.Duration {
-		if playing {
-			m.mpris.SetTrack(&mpris.Track{
-				Index:   s.Index,
-				AlbumID: m.queueAlbum.ID,
-				Title:   song.Title,
-				Artist:  m.queueAlbum.ArtistName(song),
-				Album:   m.queueAlbum.Name,
-				Length:  max(s.Duration, float64(song.Duration)),
-				ArtURL:  m.client.CoverArtURL(m.queueAlbum.CoverArt, 512),
-			}, s.Index < len(m.queue)-1, s.Index > 0)
-		} else {
-			m.mpris.SetTrack(nil, false, false)
-		}
-	}
-	status := "Stopped"
-	if playing {
-		status = "Playing"
-		if s.Paused {
-			status = "Paused"
-		}
-	}
-	m.mpris.SetStatus(status)
-	m.mpris.SetPosition(s.Position)
+	return m.play.Song()
 }
 
 func clamp(v, lo, hi int) int {

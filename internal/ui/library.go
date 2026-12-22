@@ -9,8 +9,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/arne/mju/internal/core"
 	"github.com/arne/mju/internal/cover"
-	"github.com/arne/mju/internal/player"
 	"github.com/arne/mju/internal/subsonic"
 )
 
@@ -39,9 +39,7 @@ type coverMsg struct {
 	lines []string
 }
 
-type playerMsg player.State
-
-type playerClosedMsg struct{}
+type coreMsg core.Snapshot
 
 func loadArtists(c *subsonic.Client) tea.Cmd {
 	return func() tea.Msg {
@@ -155,19 +153,10 @@ func loadAlbums(c *subsonic.Client, artistID string) tea.Cmd {
 			return strings.ToLower(albums[i].Name) < strings.ToLower(albums[j].Name)
 		})
 		for _, a := range albums {
-			sortSongs(a.Songs)
+			subsonic.SortSongs(a.Songs)
 		}
 		return albumsMsg{artistID: artistID, albums: albums}
 	}
-}
-
-func sortSongs(songs []subsonic.Song) {
-	sort.SliceStable(songs, func(i, j int) bool {
-		if songs[i].DiscNumber != songs[j].DiscNumber {
-			return songs[i].DiscNumber < songs[j].DiscNumber
-		}
-		return songs[i].Track < songs[j].Track
-	})
 }
 
 func loadCover(c *subsonic.Client, id string) tea.Cmd {
@@ -186,12 +175,6 @@ func loadCover(c *subsonic.Client, id string) tea.Cmd {
 	}
 }
 
-func waitPlayer(ch <-chan player.State) tea.Cmd {
-	return func() tea.Msg {
-		s, ok := <-ch
-		if !ok {
-			return playerClosedMsg{}
-		}
-		return playerMsg(s)
-	}
+func waitCore(ch <-chan core.Snapshot) tea.Cmd {
+	return func() tea.Msg { return coreMsg(<-ch) }
 }

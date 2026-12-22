@@ -52,7 +52,7 @@ func (m Model) View() tea.View {
 	v.MouseMode = tea.MouseModeCellMotion
 	v.WindowTitle = "mju"
 	if song, ok := m.nowPlaying(); ok {
-		v.WindowTitle = plainText("♪ " + song.Title + " · " + m.queueAlbum.ArtistName(song))
+		v.WindowTitle = plainText("♪ " + song.Title + " · " + m.play.Album.ArtistName(song))
 	}
 	return v
 }
@@ -92,13 +92,13 @@ func (m Model) strip() (string, string) {
 	song, ok := m.nowPlaying()
 	var dur float64
 	if ok {
-		dur = m.state.Duration
+		dur = m.play.State.Duration
 		if dur <= 0 {
 			dur = float64(song.Duration)
 		}
 	}
 
-	pos := clock(m.state.Position)
+	pos := clock(m.play.State.Position)
 	total := clock(dur)
 	var times string
 	if ok {
@@ -109,7 +109,7 @@ func (m Model) strip() (string, string) {
 	barW := max(m.width-lipgloss.Width(times)-1, 1)
 	filled := 0
 	if ok && dur > 0 {
-		filled = clamp(int(m.state.Position/dur*float64(barW)), 0, barW)
+		filled = clamp(int(m.play.State.Position/dur*float64(barW)), 0, barW)
 	}
 	progress := " " + k.label(strings.Repeat("━", filled)) + k.rule(strings.Repeat("─", barW-filled)) + times
 
@@ -118,11 +118,11 @@ func (m Model) strip() (string, string) {
 		return " " + k.bad("! "+m.err), progress
 	}
 	icon := "⏵"
-	if m.state.Paused {
+	if m.play.State.Paused {
 		icon = "॥"
 	}
 	dot := k.dim(" · ")
-	info := " " + k.accent(icon) + " " + k.head(song.Title) + dot + k.label(m.queueAlbum.ArtistName(song)) + dot + k.label(m.queueAlbum.Name)
+	info := " " + k.accent(icon) + " " + k.head(song.Title) + dot + k.label(m.play.Album.ArtistName(song)) + dot + k.label(m.play.Album.Name)
 	return info, progress
 }
 

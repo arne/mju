@@ -88,16 +88,16 @@ func (m *Model) seekToColumn(x int) {
 	if !ok {
 		return
 	}
-	dur := m.state.Duration
+	dur := m.play.State.Duration
 	if dur <= 0 {
 		dur = float64(song.Duration)
 	}
-	times := len(" " + clock(m.state.Position) + " / " + clock(dur) + " ")
+	times := len(" " + clock(m.play.State.Position) + " / " + clock(dur) + " ")
 	barW := max(m.width-times-1, 1)
 	if x < 1 || x >= 1+barW || dur <= 0 {
 		return
 	}
-	m.player.SeekTo(float64(x-1) / float64(barW) * dur)
+	m.core.SeekTo(float64(x-1) / float64(barW) * dur)
 }
 
 func (m *Model) handleWheel(msg tea.MouseWheelMsg) tea.Cmd {

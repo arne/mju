@@ -7,6 +7,8 @@ import (
 	"github.com/godbus/dbus/v5"
 	"github.com/godbus/dbus/v5/introspect"
 	"github.com/godbus/dbus/v5/prop"
+
+	"github.com/arne/mju/internal/core"
 )
 
 const (
@@ -40,6 +42,7 @@ type Server struct {
 	conn  *dbus.Conn
 	props *prop.Properties
 	ctl   Controller
+	stop  func()
 }
 
 type root struct{ quit func() }
@@ -72,8 +75,9 @@ func (p player) SetPosition(_ dbus.ObjectPath, pos int64) *dbus.Error {
 	return nil
 }
 
-// Start registers on the session bus; quit is called when a client asks mju to quit.
-func Start(ctl Controller, quit func()) (*Server, error) {
+// Start registers on the session bus and follows k; quit is called when a client asks mju to quit.
+func Start(k *core.Core, quit func()) (*Server, error) {
+	var ctl Controller = k
 	conn, err := dbus.ConnectSessionBus()
 	if err != nil {
 		return nil, err
@@ -141,6 +145,11 @@ func Start(ctl Controller, quit func()) (*Server, error) {
 		conn.Close()
 		return nil, fmt.Errorf("claim %s on session bus: %v", name, err)
 	}
+	if err := s.exportAPI(k); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	s.follow(k)
 	return s, nil
 }
 
@@ -190,4 +199,9 @@ func (s *Server) Seeked(sec float64) {
 	_ = s.conn.Emit(path, playerIface+".Seeked", int64(sec*1e6))
 }
 
-func (s *Server) Close() { _ = s.conn.Close() }
+func (s *Server) Close() {
+	if s.stop != nil {
+		s.stop()
+	}
+	_ = s.conn.Close()
+}

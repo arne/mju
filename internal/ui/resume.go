@@ -28,7 +28,7 @@ func loadResume(c *subsonic.Client, id string) tea.Cmd {
 		defer cancel()
 		a, err := c.Album(ctx, id)
 		if err == nil {
-			sortSongs(a.Songs)
+			subsonic.SortSongs(a.Songs)
 		}
 		return resumeMsg{a, err}
 	}
@@ -41,12 +41,7 @@ func (m *Model) startResume(msg resumeMsg) tea.Cmd {
 		return nil
 	}
 	a := msg.album
-	urls := make([]string, len(a.Songs))
-	for i, s := range a.Songs {
-		urls[i] = m.client.StreamURL(s.ID)
-	}
-	m.queue, m.queueAlbum = a.Songs, a
-	m.player.PlayFrom(urls, clamp(r.Index, 0, len(urls)-1), r.Position, r.Paused)
+	m.core.PlayAlbum(a, r.Index, r.Position, r.Paused)
 	if len(m.artists) == 0 {
 		m.resumeAlbum = &a
 		return nil
@@ -59,8 +54,9 @@ func (m *Model) Playing() *Resume {
 	if m.resume != nil {
 		return m.resume
 	}
-	if m.queueAlbum.ID == "" || m.state.Idle || m.state.Index < 0 {
+	s := m.core.Snapshot()
+	if _, ok := s.Song(); !ok {
 		return nil
 	}
-	return &Resume{AlbumID: m.queueAlbum.ID, Index: m.state.Index, Position: m.state.Position, Paused: m.state.Paused}
+	return &Resume{AlbumID: s.Album.ID, Index: s.State.Index, Position: s.State.Position, Paused: s.State.Paused}
 }

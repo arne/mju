@@ -14,6 +14,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/arne/mju/internal/config"
+	"github.com/arne/mju/internal/core"
 	"github.com/arne/mju/internal/mpris"
 	"github.com/arne/mju/internal/player"
 	"github.com/arne/mju/internal/subsonic"
@@ -88,7 +89,8 @@ func run(resumeLast bool) error {
 		}
 	}
 
-	mp, err := mpris.Start(p, quit)
+	k := core.New(client, p)
+	mp, err := mpris.Start(k, quit)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mju: media keys disabled:", err)
 		mp = nil
@@ -106,7 +108,7 @@ func run(resumeLast bool) error {
 	}()
 
 	reportResume()
-	prog.Store(tea.NewProgram(ui.New(client, p, mp, theme.Load(), resume)))
+	prog.Store(tea.NewProgram(ui.New(client, k, theme.Load(), resume)))
 	final, err := prog.Load().Run()
 	fmt.Fprint(os.Stdout, ui.StatusClear)
 	if !signalled.Load() {

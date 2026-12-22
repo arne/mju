@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 )
@@ -296,4 +297,14 @@ func (c *Client) CoverArt(ctx context.Context, id string, size int) ([]byte, err
 		return nil, fmt.Errorf("getCoverArt %s: no image", id)
 	}
 	return io.ReadAll(resp.Body)
+}
+
+// SortSongs puts an album's songs in disc and track order.
+func SortSongs(songs []Song) {
+	sort.SliceStable(songs, func(i, j int) bool {
+		if songs[i].DiscNumber != songs[j].DiscNumber {
+			return songs[i].DiscNumber < songs[j].DiscNumber
+		}
+		return songs[i].Track < songs[j].Track
+	})
 }

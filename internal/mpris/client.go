@@ -105,3 +105,57 @@ func clock(sec float64) string {
 	t := int(max(sec, 0))
 	return fmt.Sprintf("%d:%02d", t/60, t%60)
 }
+
+func (r *Remote) api() dbus.BusObject { return r.conn.Object(r.obj.Destination(), apiPath) }
+
+// Get returns the running mju's model as JSON.
+func (r *Remote) Get() (string, error) {
+	var s string
+	err := r.api().Call(apiIface+".Get", 0).Store(&s)
+	return s, err
+}
+
+func (r *Remote) Act(verb, args string) error {
+	return r.api().Call(apiIface+".Act", 0, verb, args).Err
+}
+
+// Watch calls f with the model as JSON, first as it is now and then after every change.
+// It returns when f returns false or mju goes away.
+func (r *Remote) Watch(f func(string) bool) error {
+	if err := r.conn.AddMatchSignal(
+		dbus.WithMatchObjectPath(apiPath),
+		dbus.WithMatchInterface(apiIface),
+		dbus.WithMatchMember("Changed"),
+	); err != nil {
+		return err
+	}
+	if err := r.conn.AddMatchSignal(
+		dbus.WithMatchInterface("org.freedesktop.DBus"),
+		dbus.WithMatchMember("NameOwnerChanged"),
+		dbus.WithMatchArg(0, r.obj.Destination()),
+	); err != nil {
+		return err
+	}
+	ch := make(chan *dbus.Signal, 16)
+	r.conn.Signal(ch)
+	now, err := r.Get()
+	if err != nil {
+		return err
+	}
+	if !f(now) {
+		return nil
+	}
+	for sig := range ch {
+		switch sig.Name {
+		case "org.freedesktop.DBus.NameOwnerChanged":
+			return ErrNotRunning
+		case apiIface + ".Changed":
+			if len(sig.Body) == 1 {
+				if s, ok := sig.Body[0].(string); ok && !f(s) {
+					return nil
+				}
+			}
+		}
+	}
+	return ErrNotRunning
+}
