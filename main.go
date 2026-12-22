@@ -32,11 +32,15 @@ func main() {
 		fmt.Println("mju", version)
 		return
 	}
-	if flag.NArg() == 1 && flag.Arg(0) == "resume" {
-		if err := run(true); err != nil {
+	if flag.NArg() == 1 && flag.Arg(0) == "background" {
+		if err := background(); err != nil {
 			fmt.Fprintln(os.Stderr, "mju:", err)
 			os.Exit(1)
 		}
+		return
+	}
+	if flag.NArg() == 1 && flag.Arg(0) == "resume" {
+		start(true)
 		return
 	}
 	if flag.NArg() > 0 {
@@ -46,13 +50,23 @@ func main() {
 		}
 		return
 	}
-	if err := run(false); err != nil {
+	start(false)
+}
+
+func start(resumeLast bool) {
+	keep, err := run(resumeLast)
+	if keep {
+		handOff()
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "mju:", err)
 		os.Exit(1)
 	}
 }
 
-func run(resumeLast bool) error {
+// run is the player with its UI. keep is true when the UI went (q, or its
+// terminal hung up) with something loaded: playback goes on in the background.
+func run(resumeLast bool) (keep bool, err error) {
 	lock, err := config.Lock()
 	var resume *ui.Resume
 	if errors.Is(err, config.ErrRunning) {
@@ -61,36 +75,41 @@ func run(resumeLast bool) error {
 		resume = loadResume()
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer lock.Close()
 
 	cfg, err := config.Load()
 	if err != nil {
-		return err
+		return false, err
 	}
 	client := subsonic.New(cfg.Server, cfg.Username, cfg.Password)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := client.Ping(ctx); err != nil {
-		return fmt.Errorf("server: %w", err)
+		return false, fmt.Errorf("server: %w", err)
 	}
 
 	p, err := player.Start()
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer p.Close()
 
 	var prog atomic.Pointer[tea.Program]
+	var takenOver, terminated atomic.Bool
 	quit := func() {
 		if p := prog.Load(); p != nil {
 			p.Quit()
 		}
 	}
+	takeOverQuit := func() {
+		takenOver.Store(true)
+		quit()
+	}
 
 	k := core.New(client, p)
-	mp, err := mpris.Start(k, quit)
+	mp, err := mpris.Start(k, takeOverQuit)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mju: media keys disabled:", err)
 		mp = nil
@@ -102,8 +121,9 @@ func run(resumeLast bool) error {
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGHUP, syscall.SIGTERM)
 	go func() {
-		<-sig
+		s := <-sig
 		signalled.Store(true)
+		terminated.Store(s == syscall.SIGTERM)
 		quit()
 	}()
 
@@ -114,10 +134,13 @@ func run(resumeLast bool) error {
 	if !signalled.Load() {
 		clearResume()
 	}
+	var playing *ui.Resume
 	if m, ok := final.(*ui.Model); ok {
-		if serr := saveResume(m.Playing()); serr != nil {
+		playing = m.Playing()
+		if serr := saveResume(playing); serr != nil {
 			fmt.Fprintln(os.Stderr, "mju: saving where playback was:", serr)
 		}
 	}
-	return err
+	keep = playing != nil && err == nil && !takenOver.Load() && !terminated.Load()
+	return keep, err
 }

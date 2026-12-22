@@ -65,6 +65,10 @@ mju act seek '{"to":30}'   # any action with JSON args; `mju act` lists them
 On the session bus this is `no.azf.mju.Core` at `/no/azf/mju`: `Get`, `Act(verb, args)`, `Verbs`
 and a `Changed` signal.
 
+Quitting doesn't stop the music. When the window closes or you press `q`, mju hands playback to
+a copy of itself in the background, which media keys and `mju` commands still reach; opening mju
+again takes it back. Stop the music with the stop key or `mju stop`.
+
 Only one mju runs at a time. Starting another takes over: the running one quits and the new one
 carries on with the same album, track and position, so a mju whose window went missing is
 recovered by simply launching it again. The package ships a `mju.desktop` (`Terminal=true`), so

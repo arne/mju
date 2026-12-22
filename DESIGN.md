@@ -47,7 +47,12 @@ from `~/.local/state/fjordxy/current/shell.json` (the active preset), falling ba
 
 - Enter on a track plays the album from that track onwards; Enter on an album header plays it
   from the start. No separate queue; playback stops at the end of the album.
-- Quitting stops the music. Single process: the TUI owns mpv and the MPRIS registration.
+- Quitting doesn't stop the music, and there is one way to quit: closing the window and `q` both
+  close the UI. If something is loaded, mju saves where it is and starts `mju background` in a
+  systemd user unit of its own (`systemd-run`, else a detached process), which plays on from
+  `resume.json` with mpv and MPRIS but no UI. Opening mju takes over from it as from any other mju.
+  It ends when playback has been stopped for 3 s, or on SIGTERM. The handoff
+  restarts mpv, so the music drops out for about a second.
 
 ### Keys
 
