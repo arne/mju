@@ -84,9 +84,7 @@ func run(resumeLast bool) (keep bool, err error) {
 		return false, err
 	}
 	client := subsonic.New(cfg.Server, cfg.Username, cfg.Password)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := client.Ping(ctx); err != nil {
+	if err := waitForServer(client, cfg.Server); err != nil {
 		return false, fmt.Errorf("server: %w", err)
 	}
 
@@ -143,4 +141,24 @@ func run(resumeLast bool) (keep bool, err error) {
 	}
 	keep = playing != nil && err == nil && !takenOver.Load() && !terminated.Load()
 	return keep, err
+}
+
+// waitForServer pings the server, and keeps trying for a minute while it
+// can't be reached, as right after boot, when its name may not resolve yet.
+func waitForServer(client *subsonic.Client, server string) error {
+	deadline := time.Now().Add(time.Minute)
+	said := false
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		err := client.Ping(ctx)
+		cancel()
+		if err == nil || !subsonic.Unreachable(err) || time.Now().After(deadline) {
+			return err
+		}
+		if !said {
+			fmt.Fprintf(os.Stderr, "mju: waiting for %s…\n", server)
+			said = true
+		}
+		time.Sleep(2 * time.Second)
+	}
 }

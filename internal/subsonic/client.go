@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -179,7 +180,7 @@ func (c *Client) get(ctx context.Context, endpoint string, params url.Values) (*
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, bare(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -193,6 +194,25 @@ func (c *Client) get(ctx context.Context, endpoint string, params url.Values) (*
 		return nil, fmt.Errorf("%s: %s (code %d)", endpoint, e.Message, e.Code)
 	}
 	return &env, nil
+}
+
+// bare keeps the query out of a failed request's error: it holds the auth token.
+func bare(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		if u, perr := url.Parse(ue.URL); perr == nil {
+			u.RawQuery = ""
+			ue.URL = u.String()
+		}
+	}
+	return err
+}
+
+// Unreachable reports whether err is the server not answering at all, as
+// before the network is up, rather than the server refusing a request.
+func Unreachable(err error) bool {
+	var ue *url.Error
+	return errors.As(err, &ue)
 }
 
 func (c *Client) Ping(ctx context.Context) error {
@@ -290,7 +310,7 @@ func (c *Client) CoverArt(ctx context.Context, id string, size int) ([]byte, err
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, bare(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK || !strings.HasPrefix(resp.Header.Get("Content-Type"), "image/") {
